@@ -1,0 +1,45 @@
+name: 工业电气招标日报
+
+# 北京时间每天 09:00 = UTC 01:00
+# GitHub Actions 的 schedule 使用 UTC 时区
+on:
+  schedule:
+    - cron: '0 1 * * *'
+  workflow_dispatch:  # 允许手动点"运行"测试
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: 安装依赖
+        run: npm ci
+
+      - name: 运行监控（抓取+生成+发信）
+        env:
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          MAIL_TO: ${{ secrets.MAIL_TO }}
+          SKIP_ZJZCW: ${{ secrets.SKIP_ZJZCW }}
+        run: node src/index.js
+
+      - name: 上传日报产物
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: 招标日报-${{ github.run_number }}
+          path: reports/*.md
+          if-no-files-found: warn
+          retention-days: 30
