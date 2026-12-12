@@ -7,6 +7,7 @@
  *   node deploy.mjs
  */
 import nacl from 'tweetnacl';
+import sealedbox from 'tweetnacl-sealedbox-js';
 
 const OWNER = 'road63623418-crypto';
 const REPO = 'new1';
@@ -35,11 +36,7 @@ async function gh(path, opts = {}) {
 async function encryptSecret(value) {
   const { key, key_id } = await gh(`/repos/${OWNER}/${REPO}/actions/secrets/public-key`);
   const keyBytes = Uint8Array.from(atob(key), (c) => c.charCodeAt(0));
-  const encrypted = nacl.sealedbox.to({
-    key: keyBytes,
-    message: new TextEncoder().encode(value),
-    nonce: nacl.randomBytes(nacl.sealedbox.nonceLength),
-  });
+  const encrypted = sealedbox.seal(new TextEncoder().encode(value), keyBytes);
   return { encrypted_value: btoa(String.fromCharCode(...encrypted)), key_id };
 }
 
