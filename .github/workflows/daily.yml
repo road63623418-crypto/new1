@@ -1,11 +1,11 @@
 name: 工业电气招标日报
 
-# 北京时间每天 09:00 = UTC 01:00
-# GitHub Actions 的 schedule 使用 UTC 时区
+# 2026-12-13 起改回本机定时执行，云端定时已停用，避免两边重复发信。
+# 需要时仍可在 Actions 页面手动点 "Run workflow" 补跑。
 on:
-  schedule:
-    - cron: '0 1 * * *'
-  workflow_dispatch:  # 允许手动点"运行"测试
+  # schedule:
+  #   - cron: '0 1 * * *'
+  workflow_dispatch:  # 仅保留手动触发
 
 jobs:
   monitor:
