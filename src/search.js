@@ -14,7 +14,7 @@
  */
 import * as cheerio from 'cheerio';
 
-// 9 类产品 → Google News RSS 查询词（挑覆盖较好的通用词，垂直细类交中交网）
+// 10 类产品 → Google News RSS 查询词（挑覆盖较好的通用词，垂直细类交中交网）
 export const PRODUCTS = [
   { cat: '工业插座', kws: ['工业插座 招标', '工业插头 采购'] },
   { cat: '连接器', kws: ['防水连接器 采购', '工业连接器 招标'] },
@@ -25,6 +25,7 @@ export const PRODUCTS = [
   { cat: '操作箱', kws: ['操作箱 招标 采购'] },
   { cat: '控制箱', kws: ['控制箱 招标 采购'] },
   { cat: '展位箱', kws: ['展位箱 采购', '地面插座箱 招标'] },
+  { cat: '岸电箱', kws: ['岸电箱 招标', '岸电插座箱 采购'] },
 ];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

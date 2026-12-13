@@ -25,11 +25,11 @@ function detectChrome() {
 }
 const LIST_URL = BASE + '/procurementNotice';
 
-// 关注的 9 类产品对应的搜索关键词
+// 关注的 10 类产品对应的搜索关键词
 export const KEYWORDS = [
   '配电箱', '配电柜', '开关柜', '电源箱', '检修箱', '操作箱',
   '插座', '连接器', '防水', '控制箱', '展位箱', '地插箱',
-  'PC箱', '聚碳酸酯',
+  'PC箱', '聚碳酸酯', '岸电箱',
 ];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

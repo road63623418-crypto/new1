@@ -15,6 +15,7 @@ const CAT_NOTE = {
   '操作箱': '操作箱、启停操作箱',
   '控制箱': '控制箱',
   '展位箱': '地面插座箱、会展电源箱',
+  '岸电箱': '岸电箱、岸电插座箱、船舶岸电箱、岸电电源箱',
 };
 
 function todayStr(d = new Date()) {
@@ -138,7 +139,7 @@ export function buildReport({ date, byCat, zjzcw, searchStats }) {
   return lines.join('\n');
 }
 
-const KEYWORDS_COUNT = 14;
+const KEYWORDS_COUNT = 15;
 
 export function saveReport(markdown, { date, dir } = {}) {
   const D = date || todayStr();
