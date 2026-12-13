@@ -6,6 +6,7 @@
  */
 import puppeteer from 'puppeteer';
 import fs from 'node:fs';
+import { ensureLogin } from './auth.js';
 
 const BASE = 'https://zjzcw.iccec.cn';
 
@@ -37,7 +38,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  * 抓取中交网公告列表
  * @returns {{ok:boolean, error?:string, rows:Array, stats:object}}
  */
-export async function fetchZjzcw({ keywords = KEYWORDS, headless = true } = {}) {
+export async function fetchZjzcw({ keywords = KEYWORDS, headless = true, useLogin = false } = {}) {
   const launchOpts = {
     headless,
     args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
@@ -60,12 +61,24 @@ export async function fetchZjzcw({ keywords = KEYWORDS, headless = true } = {}) 
     await page.goto(LIST_URL, { waitUntil: 'domcontentloaded', timeout: 45000 });
     await sleep(2500);
 
+    // 可选：先登录（供应商身份，复用 cookies 或账号密码登录）
+    let loginInfo = null;
+    if (useLogin) {
+      loginInfo = await ensureLogin(page, {
+        user: process.env.ZJ_USER,
+        pass: process.env.ZJ_PASS,
+      });
+      console.error(`[中交] 登录: ${JSON.stringify(loginInfo)}`);
+      await page.goto(LIST_URL, { waitUntil: 'domcontentloaded', timeout: 45000 });
+      await sleep(2000);
+    }
+
     // 确认搜索框存在（页面是否加载成功）
     const hasInput = await page.evaluate(() =>
       [...document.querySelectorAll('input')].some((x) => x.placeholder && x.placeholder.includes('搜索 采购公告'))
     );
     if (!hasInput) {
-      throw new Error('未找到搜索框，页面可能未正常加载或境外 IP 被拦截');
+      throw new Error('未找到搜索框，页面可能未正常加载或境外 IP 被拦截' + (loginInfo ? `（登录:${loginInfo.ok}）` : ''));
     }
 
     for (const kw of keywords) {

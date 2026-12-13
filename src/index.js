@@ -24,7 +24,9 @@ async function main() {
     console.log('[中交] 已跳过');
   } else {
     try {
-      const r = await fetchZjzcw({});
+      // ZJ_USE_LOGIN=1 时走供应商登录态抓取（需 ZJ_USER / ZJ_PASS）
+      const useLogin = process.env.ZJ_USE_LOGIN === '1';
+      const r = await fetchZjzcw({ useLogin });
       zjzcw = { ...r, expired: filterExpired(r.rows, { sinceDays: 7 }) };
       console.log(`[中交] ok=${r.ok} 去重=${r.rows.length} 已截止=${zjzcw.expired.length}`);
     } catch (e) {
