@@ -52,7 +52,7 @@
 - **千里马**：SPA，必须用真实键盘输入（`keyboard.type` delay 80ms），提交要点 `button.ant-input-search-button`（回车无效）；puppeteer 的 `el.click()` 会 `callFunctionOn` 超时，改用代理 `/eval` 做 DOM 操作 + puppeteer 仅负责键盘。标题格式含"( 关键词 在正文或附件中 )"提示后缀，须正则去掉再匹配，否则大量误分类。
 - **铁建云链**：游客态可读，输入框 `input.el-input__inner[6]`，点"查询"；数据行 `li.source-item`，无直接链接（JS 跳转），用列表页 + 采购编号定位。
 - **中铁门户**：游客态搜索被限流，必须登录后注入 cookie。搜索框用 setter 清空 + 真实键盘输入，点 `button.luban-search` 会在**新标签页**打开结果；同 tab 改 hash 不刷新数据，每词需新开 tab。列表行 `tr.project`，截止时间在紧随的 `tr.ant-table-expanded-row`。后台 tab 渲染易"未就绪"或误判"暂无数据"，脚本需区分三种状态并重试。
-- **登录态判据**：首页顶栏"请登录"是静态文案，**不能**当登录失效判据；应直接访问搜索页看是否返回"共 N 条" + `tr.project` 行数。`scripts/verify-crecgec*.mjs` 是验证脚本。
+- **登录态判据**：首页顶栏"请登录"是静态文案，**不能**当登录失效判据；应直接访问搜索页看是否返回"共 N 条" + `tr.project` 行数。`scripts/verify-crecgec-search.mjs` 是验证脚本。
 - **cookie 寿命**：中铁 cookie（`ast`/`rft`）有效期数天，过期后无人值守无法过图片验证码，定时任务会跳过该平台并在邮件说明，其余平台照常出报。过期前需人工重登并重新导出 cookie 到 `auth-state/crecgec-cookies.json`。
 
 ## 敏感信息（务必遵守）
