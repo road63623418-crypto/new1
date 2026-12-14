@@ -1,7 +1,7 @@
 {
   "name": "demann-tender-monitor",
   "version": "2.0.0",
-  "description": "工业电气产品招标监控日报 - 本机四平台浏览器直抓版（中交/千里马/铁建云链/中铁采购门户）",
+  "description": "工业电气招标监控 · 4平台版 - 本机浏览器直抓（中交/千里马/铁建云链/中铁采购门户）",
   "type": "module",
   "scripts": {
     "inject": "node src/inject-cookies.mjs",
