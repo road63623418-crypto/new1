@@ -1,116 +1,62 @@
-# 工业电气招标监控 · 云端版（GitHub Actions）
+# 工业电气招标监控 · 本机四平台版
 
-把原来跑在本机 WorkBuddy 上的招标日报，搬到 GitHub Actions 云端定时运行。**本地电脑关机也照常抓取、照常发邮件**。
+在本机 WorkBuddy 上每天定时运行，用浏览器直抓四个权威平台的官网一手列表，按 10 类工业电气产品归类去重，生成 Markdown 日报并通过 Agent Mail 发到指定邮箱。
 
-## 工作原理
+> 本仓库是**本机执行版**，不依赖 GitHub Actions 云端抓取。此前仓库里那套「云端版 + 公开搜索」方案已被替换——云端免 key 搜索会被各平台反爬挡住，覆盖不了真实对口公告。
 
-```
-每天北京时间 09:00（= UTC 01:00）
-GitHub 云端自动启动一台 Linux 机器
-   ├─ 中交招采网：无头浏览器直抓（游客态，字段完整）← 主力对口公告
-   ├─ 公开搜索：Google 新闻 RSS，9 类产品补充行业线索（质量有限，见下）
-   ├─ 生成 Markdown 日报 → reports/招标监控-YYYY-MM-DD.md
-   └─ 通过 126 SMTP 发邮件到 road80@126.com
-全程不依赖你的电脑是否开机。
-```
+## 四个数据源与收录口径
 
-## 数据来源的真实能力边界（务必先看）
+| 平台 | 入口 | 登录 | 收录口径 |
+|---|---|---|---|
+| 中交招采网 | `zjzcw.iccec.cn/procurementNotice` | cookie 注入 | **只收已截止**（状态明确"已截止/已结束"），近 14 天，标 🔴 |
+| 千里马招标网 | `search.qianlima.com/#/search` | cookie 注入 | 近 1 周标题真命中 10 类的对口线索；列表无截止状态，标"需核实" |
+| 铁建云链 | `crccep.cn/findNoticesList?index=BiddingAnnouncement` | 游客态 | 近 1 周对口线索；无截止字段，标 ⚠️需原文核实 |
+| 中铁采购门户 | `eproport.crecgec.com/#/home` | cookie 注入（需验证码登录） | 近 1 周对口；列表有报价/标书发售截止时间，据此标 🟢可投 / 🔴已过 / ⚠️核实 |
 
-我把主流免费用搜索源都实测过（2026-12-12）：
+四平台口径不同，**分开统计、不相加**。任何平台当天无符合项就如实写"无符合项"，不用聚合/转载/新闻稿凑数。
 
-| 数据源 | 结果 | 结论 |
-|---|---|---|
-| **中交招采网浏览器直抓** | ✅ 稳定，游客态可读编号/截止/状态 | **主力来源**，德曼对口公告（振华、良业科技等）主要靠它 |
-| Google 新闻 RSS | ✅ 可访问，但多为新闻稿/汇总文 | 补充线索，非可投公告，不做截止/资质保证 |
-| Bing RSS / 网页 | ❌ 中文查询被污染（"低压"→血压） | 已弃用 |
-| 百度 / 搜狗网页 | ❌ 触发验证码，云端必挂 | 已弃用 |
-| 剑鱼/政府采购网等聚合站 | ❌ 403 反爬 | 已弃用 |
+## 关注的 10 类产品
 
-**这意味着**：云端版能稳定给您的是「中交招采网的对口公告 + 9 类行业线索」。而本机版原来那种覆盖政府采购网、各省公共资源交易中心、各企业采购平台的广度，靠免 key 的云端代码搜索做不到（全被反爬挡住）。若要恢复那个广度，唯一稳妥办法是接入**付费搜索 API**（如百度/Google 官方 API，或第三方招标数据 API）——需要账号和费用，您若想上我可以再接。
+工业插座、连接器（防水/工业连接器）、聚碳酸酯箱体（PC 箱）、低压配电箱、高压配电箱（高压柜/开关柜）、检修电源箱、操作箱、控制箱、展位箱（地插箱/会展电源箱）、岸电箱。归类规则见 `scripts/filter-*.cjs` 与 `scripts/merge-crec.cjs`。
 
-当前版本定位：**中交网对口公告的每日自动推送 + 行业线索补充**，不承诺等同本机智能搜索的覆盖率。
+## 运行流程（本机 WorkBuddy 定时任务）
 
-## 部署步骤（一次性，约 10 分钟）
+定时配置在 WorkBuddy automation（每天 09:00），其 prompt 描述完整流程；本仓库存放其中用到的脚本：
 
-### 第 1 步：准备 126 邮箱授权码（发邮件必需）
+1. **浏览器准备**：确保本机 Chrome 以调试端口运行：
+   ```
+   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
+     --remote-debugging-port=9222 --user-data-dir=/tmp/chrome-cdp-profile \
+     --no-first-run --no-default-browser-check "about:blank"
+   ```
+   再用 web-access skill 的 `check-deps.mjs` 确认 CDP 已连通（代理在 3456 端口）。
 
-1. 网页登录 126 邮箱 → 设置 → POP3/SMTP/IMAP；
-2. 开启 **SMTP 服务**，按提示拿一串**授权码**（16 位，不是登录密码）；
-3. 记下这串授权码，下面要用。
+2. **注入登录态**：`node src/inject-cookies.mjs`
+   从 `auth-state/*.json` 读取三平台 cookie，经 CDP `Network.setCookies` 注入。cookie 文件不入库（见下方"敏感信息"）。
 
-> 发件邮箱就用 `road80@126.com`，收件也用它（自己发给自己）。
+3. **抓取**：`scripts/scrape-*.mjs` 逐个平台搜索 15 组关键词，结果写入 `data/*.json`。
+   脚本通过本机代理 `http://localhost:3456` 操作浏览器标签页；标签会话 ID 由环境变量 `CDP_TARGET` 提供（浏览器 `/json` 接口可查）。
 
-### 第 2 步：建 GitHub 仓库并上传代码
+4. **过滤归类**：`node scripts/filter-zj.cjs`、`node scripts/filter-qianlima.cjs`、`node scripts/merge-crec.cjs`，输出对口数据到 `data/`。
 
-1. 注册/登录 GitHub（https://github.com），新建一个仓库，比如 `tender-monitor`；
-   - 建议设为 **Private（私有）**，避免授权码等敏感信息泄露风险（虽然存在 Secrets 里，但私有更稳妥）。
-2. 把本目录 `cloud-monitor/` 里的**所有文件和文件夹**（含隐藏的 `.github`）上传到仓库根目录。
-   - 网页上传不会带隐藏文件夹，推荐用命令行：
-     ```bash
-     cd cloud-monitor
-     git init
-     git add .
-     git commit -m "init"
-     git remote add origin https://github.com/你的用户名/tender-monitor.git
-     git branch -M main
-     git push -u origin main
-     ```
+5. **生成日报**：`node scripts/gen-report.cjs` 与 `node scripts/gen-crec-report.cjs`，写入 `reports/招标监控-YYYY-MM-DD.md`（可用 `REPORT_DATE` / `REPORTS_DIR` 环境变量覆盖）。
 
-### 第 3 步：配置 Secrets（凭证只存这里，不写进代码）
+6. **发信**：通过 Agent Mail 发精简纯文本正文到目标邮箱；完整表格只放本地 md。
+   注意：126 邮箱会拦截「长正文 + 大量链接」，正文务必精简。
 
-在仓库页面：Settings → Secrets and variables → Actions → **New repository secret**，逐个添加：
+脚本里的临时数据目录 `data/`、报告目录 `reports/` 均为运行时产物，不入库。
 
-| Secret 名 | 值 | 说明 |
-|---|---|---|
-| `SMTP_USER` | `road80@126.com` | 发件邮箱 |
-| `SMTP_PASS` | 你的126授权码 | 第 1 步拿到的授权码 |
-| `MAIL_TO` | `road80@126.com` | 收件邮箱 |
-| `SKIP_ZJZCW` | `0` | 中交抓取开关；境外被封时设 `1` 跳过 |
+## 关键抓取经验（踩坑记录）
 
-### 第 4 步：测试运行
+- **中交**：站内搜索必须走 UI（input 原生 setter + `input` 事件，点 `.search-btn`），改 URL 参数无效；翻页 `.btn-next`。单次 CDP eval 15 秒超时，拆成"搜索/翻页/读取"多步短 eval。
+- **千里马**：SPA，必须用真实键盘输入（`keyboard.type` delay 80ms），提交要点 `button.ant-input-search-button`（回车无效）；puppeteer 的 `el.click()` 会 `callFunctionOn` 超时，改用代理 `/eval` 做 DOM 操作 + puppeteer 仅负责键盘。标题格式含"( 关键词 在正文或附件中 )"提示后缀，须正则去掉再匹配，否则大量误分类。
+- **铁建云链**：游客态可读，输入框 `input.el-input__inner[6]`，点"查询"；数据行 `li.source-item`，无直接链接（JS 跳转），用列表页 + 采购编号定位。
+- **中铁门户**：游客态搜索被限流，必须登录后注入 cookie。搜索框用 setter 清空 + 真实键盘输入，点 `button.luban-search` 会在**新标签页**打开结果；同 tab 改 hash 不刷新数据，每词需新开 tab。列表行 `tr.project`，截止时间在紧随的 `tr.ant-table-expanded-row`。后台 tab 渲染易"未就绪"或误判"暂无数据"，脚本需区分三种状态并重试。
+- **登录态判据**：首页顶栏"请登录"是静态文案，**不能**当登录失效判据；应直接访问搜索页看是否返回"共 N 条" + `tr.project` 行数。`scripts/verify-crecgec*.mjs` 是验证脚本。
+- **cookie 寿命**：中铁 cookie（`ast`/`rft`）有效期数天，过期后无人值守无法过图片验证码，定时任务会跳过该平台并在邮件说明，其余平台照常出报。过期前需人工重登并重新导出 cookie 到 `auth-state/crecgec-cookies.json`。
 
-1. 仓库页面点 **Actions** 标签 → 左侧选「工业电气招标日报」→ 右侧 **Run workflow** → 手动跑一次；
-2. 等几分钟，看是否收到邮件、日志有无报错；
-3. 成功后就无需再管，每天 9:00 自动跑。
+## 敏感信息（务必遵守）
 
-### 第 5 步（可选）：关掉本机旧任务
-
-云端跑通后，把原来本机 WorkBuddy 那个每天 9:00 的监控任务停掉或删掉，避免两边重复发邮件。
-
-## 本机测试（可选，不需要 GitHub）
-
-```bash
-cd cloud-monitor
-npm install
-cp .env.example .env     # 编辑 .env 填入 SMTP_PASS 等
-CHROME_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" npm start
-```
-
-- `CHROME_PATH` 让 puppeteer 复用本机 Chrome，省去下载；
-- 不填则用 puppeteer 自带 Chromium；
-- 只想测某模块：`npm run test:search` / `npm run test:report` / `npm run test:zjzcw`。
-
-## 重要提醒（ GitHub Actions 的坑 ）
-
-1. **免费额度**：私有仓库每月 2000 分钟 Actions 额度，本任务每天跑一次、每次约 3-8 分钟，完全够用。
-2. **仓库休眠**：私有仓库若 **60 天无提交**，GitHub 会自动暂停定时任务。解决办法：偶尔 push 一次，或在仓库里放个小脚本每月自动 touch（需要时我可以加）。
-3. **cron 可能延迟**：GitHub 繁忙时定时任务可能延后几分钟甚至跳过，属正常现象，不影响长期运行。
-4. **中交网境外 IP**：runner 在美国，中交网对境外 IP 的态度不稳定。若某天日志显示中交抓取失败，日报其余部分照常、邮件照发；持续失败就把 `SKIP_ZJZCW` 设 `1`。
-5. **搜索质量**：云端用 Bing/DDG 代码级检索，覆盖面和质量弱于本机 WorkBuddy 的智能搜索。若发现漏公告，可再补充关键词（改 `src/search.js` 的 `PRODUCTS`）。
-
-## 文件结构
-
-```
-cloud-monitor/
-├── .github/workflows/daily.yml   # 定时工作流（核心）
-├── src/
-│   ├── index.js     # 主入口：串起全流程
-│   ├── zjzcw.js     # 中交网无头浏览器直抓
-│   ├── search.js    # 9 类产品公开搜索
-│   ├── report.js    # 生成 Markdown 日报
-│   └── mail.js      # SMTP 发信
-├── reports/         # 本地测试生成的日报
-├── package.json
-├── .env.example     # 环境变量模板
-└── README.md        # 本说明
-```
+- `auth-state/`（cookie JSON）、`reports/`（生成的日报）、`data/`（中间数据）均在 `.gitignore` 中，不入库。
+- 代码里不含账号密码、邮箱授权码、GitHub token、cookie 明文值。中铁登录账号仅记录在 WorkBuddy 定时任务 prompt 的失效处理段，用于人工重登，不在本仓库。
+- 如需在本机恢复登录态，把导出的 cookie JSON 放回 `auth-state/` 即可；导出方法见 `src/inject-cookies.mjs` 注释。

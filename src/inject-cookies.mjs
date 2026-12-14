@@ -2,7 +2,7 @@
  * 把已导出的登录态 cookies 注入回本机调试浏览器（CDP 9222）。
  *
  * 用途：每次定时任务抓取前调用，确保即使 Chrome 被关闭重开、
- * 会话 cookie 丢失，也能恢复中交 / 千里马的登录态。
+ * 会话 cookie 丢失，也能恢复中交 / 千里马 / 中铁采购门户(crecgec)的登录态。
  *
  * 用法：node src/inject-cookies.mjs
  *   - 需浏览器已在 9222 端口运行（任务 prompt 会先确保启动）
@@ -17,7 +17,7 @@ import path from 'node:path';
 
 const CDP = process.env.CDP_URL || 'http://localhost:9222';
 const STATE_DIR = process.env.AUTH_STATE_DIR || path.resolve('./auth-state');
-const FILES = ['zjzcw-cookies.json', 'qianlima-cookies.json'];
+const FILES = ['zjzcw-cookies.json', 'qianlima-cookies.json', 'crecgec-cookies.json'];
 
 function loadCookies() {
   const all = [];
@@ -83,7 +83,7 @@ try {
 
   // 简要验证：读回目标域的 cookie 数量
   const check = await page.target().createCDPSession();
-  const doms = ['.iccec.cn', '.qianlima.com'];
+  const doms = ['.iccec.cn', '.qianlima.com', 'eproport.crecgec.com'];
   const summary = {};
   for (const d of doms) {
     const r = await check.send('Network.getCookies', { urls: [`https://${d.replace(/^\./, '')}`] });

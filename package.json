@@ -1,19 +1,21 @@
 {
   "name": "demann-tender-monitor",
-  "version": "1.0.0",
-  "description": "工业电气产品招标监控日报 - 云端定时版（GitHub Actions）",
+  "version": "2.0.0",
+  "description": "工业电气产品招标监控日报 - 本机四平台浏览器直抓版（中交/千里马/铁建云链/中铁采购门户）",
   "type": "module",
-  "main": "src/index.js",
   "scripts": {
-    "start": "node src/index.js",
-    "test:zjzcw": "node src/zjzcw.js",
-    "test:search": "node src/search.js",
-    "test:report": "node src/report.js",
-    "test:mail": "node src/mail.js"
+    "inject": "node src/inject-cookies.mjs",
+    "scrape:zjzcw": "node scripts/scrape-zjzcw.mjs",
+    "scrape:qianlima": "node scripts/scrape-qianlima.mjs",
+    "scrape:crccep": "node scripts/scrape-crccep.mjs",
+    "scrape:crecgec": "node scripts/scrape-crecgec.mjs",
+    "filter:zjzcw": "node scripts/filter-zj.cjs",
+    "filter:qianlima": "node scripts/filter-qianlima.cjs",
+    "merge:crec": "node scripts/merge-crec.cjs",
+    "report": "node scripts/gen-report.cjs && node scripts/gen-crec-report.cjs",
+    "verify:crecgec": "node scripts/verify-crecgec-search.mjs"
   },
   "dependencies": {
-    "cheerio": "^1.0.0",
-    "nodemailer": "^6.9.16",
     "puppeteer": "^23.11.1"
   },
   "engines": {
