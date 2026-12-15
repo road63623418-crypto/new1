@@ -10,7 +10,7 @@
 |---|---|---|---|
 | 中交招采网 | `zjzcw.iccec.cn/procurementNotice` | cookie 注入 | **只收已截止**（状态明确"已截止/已结束"），近 14 天，标 🔴 |
 | 千里马招标网 | `search.qianlima.com/#/search` | cookie 注入 | 近 1 周标题真命中 10 类的对口线索；列表无截止状态，标"需核实" |
-| 铁建云链 | `crccep.cn/findNoticesList?index=BiddingAnnouncement` | 游客态 | 近 1 周对口线索；无截止字段，标 ⚠️需原文核实 |
+| 铁建云链 | `crccep.cn/findNoticesList?index=BiddingAnnouncement` | cookie 注入 | 近 1 周对口线索；无截止字段，标 ⚠️需原文核实 |
 | 中铁采购门户 | `eproport.crecgec.com/#/home` | cookie 注入（需验证码登录） | 近 1 周对口；列表有报价/标书发售截止时间，据此标 🟢可投 / 🔴已过 / ⚠️核实 |
 
 四平台口径不同，**分开统计、不相加**。任何平台当天无符合项就如实写"无符合项"，不用聚合/转载/新闻稿凑数。
@@ -32,7 +32,7 @@
    再用 web-access skill 的 `check-deps.mjs` 确认 CDP 已连通（代理在 3456 端口）。
 
 2. **注入登录态**：`node src/inject-cookies.mjs`
-   从 `auth-state/*.json` 读取三平台 cookie，经 CDP `Network.setCookies` 注入。cookie 文件不入库（见下方"敏感信息"）。
+   从 `auth-state/*.json` 读取四平台 cookie（中交 / 千里马 / 铁建云链 / 中铁），经 CDP `Network.setCookies` 注入。cookie 文件不入库（见下方"敏感信息"）。
 
 3. **抓取**：`scripts/scrape-*.mjs` 逐个平台搜索 15 组关键词，结果写入 `data/*.json`。
    脚本通过本机代理 `http://localhost:3456` 操作浏览器标签页；标签会话 ID 由环境变量 `CDP_TARGET` 提供（浏览器 `/json` 接口可查）。
@@ -50,7 +50,7 @@
 
 - **中交**：站内搜索必须走 UI（input 原生 setter + `input` 事件，点 `.search-btn`），改 URL 参数无效；翻页 `.btn-next`。单次 CDP eval 15 秒超时，拆成"搜索/翻页/读取"多步短 eval。
 - **千里马**：SPA，必须用真实键盘输入（`keyboard.type` delay 80ms），提交要点 `button.ant-input-search-button`（回车无效）；puppeteer 的 `el.click()` 会 `callFunctionOn` 超时，改用代理 `/eval` 做 DOM 操作 + puppeteer 仅负责键盘。标题格式含"( 关键词 在正文或附件中 )"提示后缀，须正则去掉再匹配，否则大量误分类。
-- **铁建云链**：游客态可读，输入框 `input.el-input__inner[6]`，点"查询"；数据行 `li.source-item`，无直接链接（JS 跳转），用列表页 + 采购编号定位。
+- **铁建云链**：已改用登录态 cookie（2026-12-15 验证通过）；游客态也能读，但登录后查询更稳。登录走中国铁建统一认证 `sso.crcc.cn`，账号密码 + 腾讯滑块拼图验证码（仅登录那一步出现，登进后跳 `supportal.crccep.cn/door` 即不再显示）。cookie 含 `crcc-purportal-manage`(www.crccep.cn)、`crcc-supplier-subportal-gateway`(supportal.crccep.cn)、`JSESSIONID_OPENID`/`OPENID_LAST_TYPE`(sso.crcc.cn)，已导出到 `auth-state/crccep-cookies.json`。搜索框 `input.el-input__inner[6]`，点"查询"；数据行 `li.source-item`，无直接链接（JS 跳转），用列表页 + 采购编号定位。列表无截止状态字段，登录态与游客态字段一致。
 - **中铁门户**：游客态搜索被限流，必须登录后注入 cookie。搜索框用 setter 清空 + 真实键盘输入，点 `button.luban-search` 会在**新标签页**打开结果；同 tab 改 hash 不刷新数据，每词需新开 tab。列表行 `tr.project`，截止时间在紧随的 `tr.ant-table-expanded-row`。后台 tab 渲染易"未就绪"或误判"暂无数据"，脚本需区分三种状态并重试。
 - **登录态判据**：首页顶栏"请登录"是静态文案，**不能**当登录失效判据；应直接访问搜索页看是否返回"共 N 条" + `tr.project` 行数。`scripts/verify-crecgec-search.mjs` 是验证脚本。
 - **cookie 寿命**：中铁 cookie（`ast`/`rft`）有效期数天，过期后无人值守无法过图片验证码，定时任务会跳过该平台并在邮件说明，其余平台照常出报。过期前需人工重登并重新导出 cookie 到 `auth-state/crecgec-cookies.json`。
